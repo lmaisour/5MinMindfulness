@@ -6,7 +6,7 @@
 2. Mobile app calls Edge Function `delete-account` with the user’s JWT.
 3. Function authenticates the caller via `auth.getUser()`.
 4. Function deletes that user’s rows (listening history, meditations, check-ins, preferences, profile).
-5. Function attempts to remove `meditation-audio/{userId}/…` objects if the bucket exists.
+5. Function attempts to remove `meditation-audio/{userId}/…` objects, including nested narration segments, if the bucket exists.
 6. Function calls `auth.admin.deleteUser(callerId)` with the **service role** key.
 7. Mobile client signs out and returns to Welcome.
 
@@ -19,9 +19,10 @@
 ## Deploy
 
 ```bash
-supabase secrets set SUPABASE_SERVICE_ROLE_KEY=YOUR_SERVICE_ROLE_KEY
-supabase functions deploy delete-account
+supabase functions deploy delete-account --use-api
 ```
+
+Hosted Edge Functions receive `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY`. Do not put the service role key in the mobile app. The function ignores any user id in the request body and deletes only the caller from the JWT.
 
 ## Manual test (development account only)
 

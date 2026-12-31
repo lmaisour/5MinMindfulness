@@ -1,5 +1,6 @@
 import { useRouter } from 'expo-router';
-import { Alert, Linking, Switch, StyleSheet, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Alert, Linking, StyleSheet, Switch, TextInput, View } from 'react-native';
 
 import { ReminderTimePicker } from '@/components/profile/ReminderTimePicker';
 import { Button } from '@/components/ui/Button';
@@ -14,6 +15,26 @@ import { colors, radii, spacing } from '@/theme/tokens';
 export default function ProfileScreen() {
   const router = useRouter();
   const auth = useAuth();
+  const [name, setName] = useState(auth.displayName ?? '');
+  const [savingName, setSavingName] = useState(false);
+
+  useEffect(() => {
+    setName(auth.displayName ?? '');
+  }, [auth.displayName]);
+
+  const saveName = () => {
+    if (!auth.user) return;
+    setSavingName(true);
+    void auth
+      .updateDisplayName(name)
+      .catch((error: unknown) => {
+        Alert.alert(
+          'Could not save name',
+          error instanceof Error ? error.message : 'Please try again.',
+        );
+      })
+      .finally(() => setSavingName(false));
+  };
 
   const onDelete = () => {
     Alert.alert(
@@ -55,6 +76,25 @@ export default function ProfileScreen() {
           {auth.displayName ||
             (auth.isAnonymous ? 'Guest' : auth.email || 'Member')}
         </Text>
+        {auth.user ? (
+          <TextInput
+            value={name}
+            onChangeText={setName}
+            placeholder="Display name"
+            placeholderTextColor={colors.charcoalMuted}
+            style={styles.input}
+            editable={!savingName}
+          />
+        ) : null}
+        {auth.user ? (
+          <Button
+            label={savingName ? 'Saving…' : 'Save name'}
+            variant="secondary"
+            onPress={saveName}
+            disabled={savingName}
+            style={styles.cta}
+          />
+        ) : null}
         <Text variant="body" color={colors.charcoalMuted}>
           {auth.isAnonymous
             ? 'You’re exploring as a guest. Create an account to keep your meditations across devices.'
@@ -68,7 +108,8 @@ export default function ProfileScreen() {
             onPress={() => router.push('/sign-in')}
             style={styles.cta}
           />
-        ) : (
+        ) : null}
+        {auth.user ? (
           <Button
             label="Sign out"
             variant="secondary"
@@ -82,7 +123,7 @@ export default function ProfileScreen() {
             }
             style={styles.cta}
           />
-        )}
+        ) : null}
       </View>
 
       <View style={styles.panel}>
@@ -90,7 +131,14 @@ export default function ProfileScreen() {
           title="Historical personalization"
           body="Use past preferences to gently inform future meditations. Private notes stay excluded unless you choose otherwise later."
           value={auth.personalizationEnabled}
-          onChange={(value) => void auth.setPersonalizationEnabled(value)}
+          onChange={(value) =>
+            void auth.setPersonalizationEnabled(value).catch((error: unknown) =>
+              Alert.alert(
+                'Could not save preference',
+                error instanceof Error ? error.message : 'Please try again.',
+              ),
+            )
+          }
           disabled={!auth.user}
         />
       </View>
@@ -253,5 +301,17 @@ const styles = StyleSheet.create({
   },
   noticeButton: {
     marginBottom: spacing.xs,
+  },
+  input: {
+    backgroundColor: colors.ivory,
+    borderWidth: 1,
+    borderColor: colors.mistStrong,
+    borderRadius: radii.md,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.md,
+    fontFamily: 'DMSans_400Regular',
+    fontSize: 16,
+    color: colors.charcoal,
+    marginTop: spacing.sm,
   },
 });

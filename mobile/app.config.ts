@@ -13,6 +13,9 @@ const config: ExpoConfig = {
     bundleIdentifier: 'com.fiveminmindfulness.app',
     usesAppleSignIn: true,
     icon: './assets/expo.icon',
+    infoPlist: {
+      ITSAppUsesNonExemptEncryption: false,
+    },
   },
   android: {
     package: 'com.fiveminmindfulness.app',
