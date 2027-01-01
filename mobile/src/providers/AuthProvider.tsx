@@ -7,9 +7,10 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { AppState } from 'react-native';
+import { Alert, AppState } from 'react-native';
 import type { Session, User } from '@supabase/supabase-js';
 import * as Linking from 'expo-linking';
+import { router } from 'expo-router';
 
 import { isSupabaseConfigured } from '@/lib/env';
 import { getSupabase, startAuthAutoRefresh } from '@/lib/supabase';
@@ -161,10 +162,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       void authService
         .completeAuthRedirect(url)
         .then((handled) => {
-          if (handled) void refreshProfile();
+          if (!handled) return;
+          void refreshProfile();
+          router.replace('/(tabs)');
         })
-        .catch(() => {
-          // A failed redirect leaves the current session in place.
+        .catch(async (error: unknown) => {
+          const { data } = await supabase.auth.getSession();
+          if (data.session) {
+            void refreshProfile();
+            return;
+          }
+          Alert.alert(
+            'Authentication error',
+            error instanceof Error ? error.message : 'Please try again.',
+          );
         });
     };
     const linkSub = Linking.addEventListener('url', (event) => handleUrl(event.url));

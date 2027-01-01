@@ -6,24 +6,13 @@ import { Platform } from 'react-native';
 
 import { ACCOUNT_CONFLICT_MESSAGE, isAccountConflict } from '@/lib/accountConflict';
 import { parseAuthCallback } from '@/lib/authCallback';
+import { isSignedOutAuthError } from '@/lib/authSession';
 import { getSupabase } from '@/lib/supabase';
-import type { Session } from '@supabase/supabase-js';
+import type { Session, User } from '@supabase/supabase-js';
 
 type EmailLinkType = 'signup' | 'invite' | 'magiclink' | 'recovery' | 'email_change' | 'email';
 
 WebBrowser.maybeCompleteAuthSession();
-
-const DEAD_SESSION_CODES = new Set([
-  'session_not_found',
-  'session_expired',
-  'refresh_token_not_found',
-  'refresh_token_already_used',
-  'bad_jwt',
-]);
-
-function isDeadSession(error: { status?: number; code?: string }) {
-  return error.status === 401 || (error.code != null && DEAD_SESSION_CODES.has(error.code));
-}
 
 let anonymousSignIn: Promise<Awaited<ReturnType<typeof signInAnonymously>>> | null = null;
 
@@ -58,7 +47,7 @@ async function resolveAnonymousSession() {
   if (existing.session?.user) {
     const { data: userData, error: userError } = await supabase.auth.getUser();
     if (userData.user) return existing.session;
-    if (userError && !isDeadSession(userError)) throw userError;
+    if (userError && !isSignedOutAuthError(userError)) throw userError;
     await supabase.auth.signOut();
   }
 
@@ -87,6 +76,20 @@ async function currentSession() {
   return data.session;
 }
 
+/** Local session first. Signed-out getUser() returns Auth session missing!, which is not a login failure. */
+async function getCurrentUser(): Promise<User | null> {
+  const session = await currentSession();
+  if (!session) return null;
+
+  const {
+    data: { user },
+    error,
+  } = await getSupabase().auth.getUser();
+  if (user) return user;
+  if (error && !isSignedOutAuthError(error)) throw error;
+  return null;
+}
+
 async function restoreSession(session: Session | null) {
   if (!session) return;
   const { error } = await getSupabase().auth.setSession({
@@ -106,11 +109,7 @@ export async function sendEmailOtp(email: string): Promise<SendEmailResult> {
   const supabase = getSupabase();
   const trimmed = email.trim();
   const redirectTo = getRedirectTo();
-  const {
-    data: { user },
-    error: userError,
-  } = await supabase.auth.getUser();
-  if (userError && !isDeadSession(userError)) throw userError;
+  const user = await getCurrentUser();
 
   if (user?.is_anonymous) {
     const { data, error } = await supabase.auth.updateUser(
@@ -170,6 +169,9 @@ export async function verifyEmailOtp(email: string, token: string, mode: EmailAu
 export async function completeAuthRedirect(url: string) {
   const callback = parseAuthCallback(url);
   if (!callback) return false;
+  if (callback.kind === 'error') {
+    throw new Error(callback.description || 'Sign-in did not return a session.');
+  }
 
   const supabase = getSupabase();
   const previous = await currentSession();
@@ -249,11 +251,7 @@ export async function signInWithGoogle() {
   const supabase = getSupabase();
   const redirectTo = getRedirectTo();
   const previous = await currentSession();
-  const {
-    data: { user },
-    error: userError,
-  } = await supabase.auth.getUser();
-  if (userError && !isDeadSession(userError)) throw userError;
+  const user = await getCurrentUser();
 
   if (user?.is_anonymous) {
     const { data, error } = await supabase.auth.linkIdentity({
@@ -295,12 +293,7 @@ export async function signInWithApple() {
   const supabase = getSupabase();
   const previous = await currentSession();
   const { identityToken, rawNonce } = await appleCredentials();
-
-  const {
-    data: { user },
-    error: userError,
-  } = await supabase.auth.getUser();
-  if (userError && !isDeadSession(userError)) throw userError;
+  const user = await getCurrentUser();
 
   if (user?.is_anonymous) {
     const { data, error } = await supabase.auth.linkIdentity({
