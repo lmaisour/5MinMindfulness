@@ -22,6 +22,9 @@ export const MOOD_OPTIONS: Mood[] = [
   'Numb',
   'Confused',
   'Restless',
+  'Content',
+  'Insecure',
+  'Unmotivated',
 ];
 
 export const INTENTION_OPTIONS: Intention[] = [

@@ -30,6 +30,9 @@ const MOOD_OPTIONS = [
   'Numb',
   'Confused',
   'Restless',
+  'Content',
+  'Insecure',
+  'Unmotivated',
 ];
 
 function assert(condition, message) {
@@ -56,6 +59,9 @@ const REQUESTED_MOODS = [
   'Numb',
   'Confused',
   'Restless',
+  'Content',
+  'Insecure',
+  'Unmotivated',
 ];
 
 assert(isGuestCheckIn({ userId: undefined, isAnonymous: false }), 'signed-out users stay guests');

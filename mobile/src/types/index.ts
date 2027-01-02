@@ -18,7 +18,10 @@ export type Mood =
   | 'Ashamed'
   | 'Numb'
   | 'Confused'
-  | 'Restless';
+  | 'Restless'
+  | 'Content'
+  | 'Insecure'
+  | 'Unmotivated';
 
 export type Intention =
   | 'Relaxation'

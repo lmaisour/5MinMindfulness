@@ -245,7 +245,7 @@ assert(withHistory[1].content.includes('Tired'), 'history missing when enabled')
 assert(withHistory[1].content.includes('lowest priority'), 'history is not marked as lower priority');
 
 const expandedMoods = buildGenerationMessages({
-  moods: ['Calm', 'Overwhelmed', 'Restless'],
+  moods: ['Calm', 'Overwhelmed', 'Restless', 'Content'],
   energyLevel: 5,
   focus: 'Mindfulness',
   notes: '',
@@ -254,6 +254,7 @@ const expandedMoods = buildGenerationMessages({
 assert(expandedMoods[1].content.includes('Calm'), 'expanded mood Calm missing from prompt');
 assert(expandedMoods[1].content.includes('Overwhelmed'), 'expanded mood Overwhelmed missing from prompt');
 assert(expandedMoods[1].content.includes('Restless'), 'expanded mood Restless missing from prompt');
+assert(expandedMoods[1].content.includes('Content'), 'expanded mood Content missing from prompt');
 
 const withoutHistory = buildGenerationMessages({
   moods: ['Sad'],

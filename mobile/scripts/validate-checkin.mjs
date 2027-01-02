@@ -32,6 +32,9 @@ const MOOD_OPTIONS = [
   'Numb',
   'Confused',
   'Restless',
+  'Content',
+  'Insecure',
+  'Unmotivated',
 ];
 
 const checkInSchema = z.object({
@@ -51,7 +54,7 @@ const valid = checkInSchema.safeParse({
 });
 
 const expanded = checkInSchema.safeParse({
-  moods: ['Calm', 'Overwhelmed', 'Restless'],
+  moods: ['Calm', 'Overwhelmed', 'Restless', 'Content', 'Insecure', 'Unmotivated'],
   energyLevel: 4,
   focus: 'Mindfulness',
   duration: '5 minutes',
