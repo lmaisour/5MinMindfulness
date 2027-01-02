@@ -12,7 +12,6 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { KeyboardDoneAccessory } from '@/components/ui/KeyboardDone';
 import { colors, spacing } from '@/theme/tokens';
 
 interface Props {
@@ -67,7 +66,6 @@ export function Screen({
           {body}
         </KeyboardAvoidingView>
       </SafeAreaView>
-      <KeyboardDoneAccessory />
     </View>
   );
 }

@@ -16,6 +16,7 @@ import { useEffect } from 'react';
 import { Platform } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
+import { KeyboardDoneAccessory } from '@/components/ui/KeyboardDone';
 import { AppStateProvider } from '@/context/AppStateContext';
 import { AuthProvider } from '@/providers/AuthProvider';
 import { installNotificationHandler } from '@/services/reminderNotifications';
@@ -83,6 +84,7 @@ export default function RootLayout() {
       <AuthProvider>
         <AppStateProvider>
           <StatusBar style="dark" />
+          <KeyboardDoneAccessory />
           <Stack
             screenOptions={{
               headerShown: false,
