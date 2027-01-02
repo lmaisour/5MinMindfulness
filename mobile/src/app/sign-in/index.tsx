@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Alert, Platform, StyleSheet, TextInput, View } from 'react-native';
 
 import { Button } from '@/components/ui/Button';
+import { singleLineKeyboardProps } from '@/components/ui/KeyboardDone';
 import { Screen } from '@/components/ui/Screen';
 import { Text } from '@/components/ui/Text';
 import { APP_NAME } from '@/constants/brand';
@@ -78,6 +79,7 @@ export default function SignInScreen() {
           placeholder="you@example.com"
           placeholderTextColor={colors.charcoalMuted}
           style={styles.input}
+          {...singleLineKeyboardProps}
         />
         {!otpSent ? (
           <Button
@@ -118,6 +120,7 @@ export default function SignInScreen() {
               placeholder="Email code"
               placeholderTextColor={colors.charcoalMuted}
               style={styles.input}
+              {...singleLineKeyboardProps}
             />
             <Button
               label="Verify code"

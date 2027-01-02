@@ -3,6 +3,7 @@ import { StyleSheet, TextInput, View } from 'react-native';
 
 import { CheckInShell } from '@/components/check-in/CheckInShell';
 import { FormNav } from '@/components/ui/FormNav';
+import { singleLineKeyboardProps } from '@/components/ui/KeyboardDone';
 import { Text } from '@/components/ui/Text';
 import { useAppState } from '@/context/AppStateContext';
 import { shouldAskCheckInName } from '@/lib/checkInFlow';
@@ -53,6 +54,7 @@ export default function CheckInNameScreen() {
         autoCorrect={false}
         style={styles.input}
         accessibilityLabel="First name"
+        {...singleLineKeyboardProps}
       />
       <View style={styles.hint}>
         <Text variant="caption" color={colors.charcoalMuted}>

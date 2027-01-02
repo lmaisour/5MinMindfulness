@@ -19,6 +19,7 @@ interface Props {
   disabled?: boolean;
   style?: ViewStyle;
   accessibilityHint?: string;
+  accessibilityLabel?: string;
 }
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
@@ -30,6 +31,7 @@ export function Button({
   disabled,
   style,
   accessibilityHint,
+  accessibilityLabel,
 }: Props) {
   const reduceMotion = useReducedMotion();
   const scale = useSharedValue(1);
@@ -41,6 +43,7 @@ export function Button({
   return (
     <AnimatedPressable
       accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel ?? label}
       accessibilityHint={accessibilityHint}
       disabled={disabled}
       onPressIn={() => {

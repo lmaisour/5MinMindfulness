@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/Button';
 import { Text } from '@/components/ui/Text';
 import { APP_NAME, APP_TAGLINE } from '@/constants/brand';
 import { isSupabaseConfigured } from '@/lib/env';
+import { useBeginCheckIn } from '@/hooks/useBeginCheckIn';
 import { useReducedMotion } from '@/hooks/useReducedMotion';
 import { useAuth } from '@/providers/AuthProvider';
 import { colors, spacing } from '@/theme/tokens';
@@ -17,6 +18,7 @@ import { colors, spacing } from '@/theme/tokens';
 export default function WelcomeScreen() {
   const router = useRouter();
   const auth = useAuth();
+  const beginCheckIn = useBeginCheckIn();
   const reduceMotion = useReducedMotion();
   const [starting, setStarting] = useState(false);
 
@@ -31,13 +33,7 @@ export default function WelcomeScreen() {
 
     setStarting(true);
     try {
-      await auth.ensureAnonymous();
-      router.push('/check-in/name');
-    } catch (error) {
-      Alert.alert(
-        'Unable to start',
-        error instanceof Error ? error.message : 'Please try again.',
-      );
+      await beginCheckIn();
     } finally {
       setStarting(false);
     }

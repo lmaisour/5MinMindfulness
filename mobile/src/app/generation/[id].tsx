@@ -1,6 +1,6 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { BreathingCircle } from '@/components/ui/BreathingCircle';
 import { Button } from '@/components/ui/Button';
@@ -137,11 +137,28 @@ export default function GenerationScreen() {
   const safety = result?.status === 'safety_support';
   const message = GENERATION_MESSAGES[phase] ?? GENERATION_MESSAGES.generating_audio;
 
+  const leaveGeneration = () => {
+    router.replace('/(tabs)');
+  };
+
   return (
     <Screen contentStyle={styles.content}>
-      <Text variant="caption" color={colors.forestSoft} style={styles.brand}>
-        {APP_NAME}
-      </Text>
+      <View style={styles.topBar}>
+        <Text variant="caption" color={colors.forestSoft} style={styles.brand}>
+          {APP_NAME}
+        </Text>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Close"
+          accessibilityHint="Leaves this screen. Creation continues in the Library."
+          onPress={leaveGeneration}
+          hitSlop={8}
+          style={styles.close}>
+          <Text variant="bodyStrong" color={colors.forest}>
+            Close
+          </Text>
+        </Pressable>
+      </View>
       <Text variant="display" color={colors.forest} align="center">
         {safety ? 'A note of care' : 'Creating your moment of calm…'}
       </Text>
@@ -185,7 +202,7 @@ export default function GenerationScreen() {
         <Button
           label="Back to Home"
           variant={safety || error ? 'secondary' : 'ghost'}
-          onPress={() => router.replace('/(tabs)')}
+          onPress={leaveGeneration}
         />
       </View>
     </Screen>
@@ -201,10 +218,23 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingTop: spacing.xl,
   },
+  topBar: {
+    width: '100%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: spacing.md,
+    minHeight: 44,
+  },
   brand: {
     letterSpacing: 1.4,
     textTransform: 'uppercase',
-    marginBottom: spacing.md,
+  },
+  close: {
+    minHeight: 44,
+    minWidth: 44,
+    justifyContent: 'center',
+    paddingHorizontal: spacing.xs,
   },
   circleWrap: {
     marginVertical: spacing.xxl,

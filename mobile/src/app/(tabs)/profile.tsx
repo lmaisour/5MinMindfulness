@@ -4,6 +4,7 @@ import { Alert, Linking, StyleSheet, Switch, TextInput, View } from 'react-nativ
 
 import { ReminderTimePicker } from '@/components/profile/ReminderTimePicker';
 import { Button } from '@/components/ui/Button';
+import { singleLineKeyboardProps } from '@/components/ui/KeyboardDone';
 import { Screen } from '@/components/ui/Screen';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { Text } from '@/components/ui/Text';
@@ -84,6 +85,7 @@ export default function ProfileScreen() {
             placeholderTextColor={colors.charcoalMuted}
             style={styles.input}
             editable={!savingName}
+            {...singleLineKeyboardProps}
           />
         ) : null}
         {auth.user ? (

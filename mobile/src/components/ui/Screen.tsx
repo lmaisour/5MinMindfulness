@@ -1,8 +1,18 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { ReactNode } from 'react';
-import { ScrollView, StyleSheet, View, type ViewStyle } from 'react-native';
+import {
+  Keyboard,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+  type ViewStyle,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { KeyboardDoneAccessory } from '@/components/ui/KeyboardDone';
 import { colors, spacing } from '@/theme/tokens';
 
 interface Props {
@@ -22,21 +32,25 @@ export function Screen({
   contentStyle,
   edges = ['top', 'left', 'right'],
 }: Props) {
+  const paddedContent = [styles.content, padded && styles.padded, contentStyle];
   const body = scroll ? (
     <ScrollView
-      contentContainerStyle={[
-        styles.content,
-        padded && styles.padded,
-        contentStyle,
-      ]}
+      contentContainerStyle={paddedContent}
       showsVerticalScrollIndicator={false}
-      keyboardShouldPersistTaps="handled">
-      {children}
+      keyboardShouldPersistTaps="handled"
+      keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
+      onScrollBeginDrag={Keyboard.dismiss}>
+      <Pressable accessible={false} onPress={Keyboard.dismiss} style={styles.dismissArea}>
+        {children}
+      </Pressable>
     </ScrollView>
   ) : (
-    <View style={[styles.content, padded && styles.padded, contentStyle, { flex: 1 }]}>
+    <Pressable
+      accessible={false}
+      onPress={Keyboard.dismiss}
+      style={[paddedContent, { flex: 1 }]}>
       {children}
-    </View>
+    </Pressable>
   );
 
   return (
@@ -47,8 +61,13 @@ export function Screen({
         style={StyleSheet.absoluteFill}
       />
       <SafeAreaView style={styles.safe} edges={edges}>
-        {body}
+        <KeyboardAvoidingView
+          style={styles.safe}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+          {body}
+        </KeyboardAvoidingView>
       </SafeAreaView>
+      <KeyboardDoneAccessory />
     </View>
   );
 }
@@ -67,5 +86,8 @@ const styles = StyleSheet.create({
   padded: {
     paddingHorizontal: spacing.lg,
     paddingBottom: spacing.xxl,
+  },
+  dismissArea: {
+    flexGrow: 1,
   },
 });

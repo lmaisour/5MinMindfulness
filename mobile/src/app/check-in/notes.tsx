@@ -1,8 +1,13 @@
 import { useRouter } from 'expo-router';
-import { StyleSheet, TextInput } from 'react-native';
+import { StyleSheet, TextInput, View } from 'react-native';
 
 import { CheckInShell } from '@/components/check-in/CheckInShell';
+import { Button } from '@/components/ui/Button';
 import { FormNav } from '@/components/ui/FormNav';
+import {
+  dismissKeyboard,
+  multilineKeyboardProps,
+} from '@/components/ui/KeyboardDone';
 import { useAppState } from '@/context/AppStateContext';
 import { colors, radii, spacing } from '@/theme/tokens';
 
@@ -31,7 +36,16 @@ export default function CheckInNotesScreen() {
         textAlignVertical="top"
         style={styles.input}
         accessibilityLabel="Optional notes"
+        {...multilineKeyboardProps}
       />
+      <View style={styles.dismissRow}>
+        <Button
+          label="Done typing"
+          variant="ghost"
+          onPress={dismissKeyboard}
+          accessibilityHint="Hides the keyboard"
+        />
+      </View>
     </CheckInShell>
   );
 }
@@ -49,5 +63,8 @@ const styles = StyleSheet.create({
     fontSize: 16,
     lineHeight: 24,
     color: colors.charcoal,
+  },
+  dismissRow: {
+    marginTop: spacing.md,
   },
 });

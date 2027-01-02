@@ -7,6 +7,7 @@ import { Screen } from '@/components/ui/Screen';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { Text } from '@/components/ui/Text';
 import { useAppState } from '@/context/AppStateContext';
+import { useBeginCheckIn } from '@/hooks/useBeginCheckIn';
 import { useAuth } from '@/providers/AuthProvider';
 import { formatDurationMinutes, formatLongDate } from '@/utils/format';
 import { colors, radii, spacing } from '@/theme/tokens';
@@ -14,12 +15,12 @@ import { colors, radii, spacing } from '@/theme/tokens';
 export default function LibraryScreen() {
   const router = useRouter();
   const auth = useAuth();
+  const beginCheckIn = useBeginCheckIn();
   const {
     meditations,
     loadingLibrary,
     toggleDownload,
     deleteMeditation,
-    resetDraft,
   } = useAppState();
 
   return (
@@ -44,8 +45,7 @@ export default function LibraryScreen() {
           body="Your check-ins are saved. Finished meditations stay here so you can play them again."
           actionLabel="Begin Check-In"
           onAction={() => {
-            resetDraft();
-            router.push('/check-in/name');
+            void beginCheckIn();
           }}
         />
       ) : (

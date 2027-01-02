@@ -56,6 +56,7 @@
     "typecheck": "tsc --noEmit",
     "test:validation": "node scripts/validate-checkin.mjs",
     "test:checkin": "node --experimental-strip-types scripts/validate-checkin-flow.mjs",
+    "test:checkin-draft": "node --experimental-strip-types scripts/validate-checkin-draft.mjs",
     "test:script": "node --experimental-strip-types scripts/validate-meditation-script.mjs",
     "test:audio": "node --experimental-strip-types scripts/validate-audio-assembly.mjs",
     "test:reminders": "node --experimental-strip-types scripts/validate-reminders.mjs",

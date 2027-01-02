@@ -7,11 +7,16 @@ import { MoodPill } from '@/components/ui/MoodPill';
 import { Text } from '@/components/ui/Text';
 import { MOOD_OPTIONS } from '@/constants/checkin';
 import { useAppState } from '@/context/AppStateContext';
+import { shouldAskCheckInName } from '@/lib/checkInFlow';
 import { colors, spacing } from '@/theme/tokens';
 
 export default function CheckInMoodScreen() {
   const router = useRouter();
-  const { draft, toggleMood } = useAppState();
+  const { draft, profile, toggleMood } = useAppState();
+  const askName = shouldAskCheckInName({
+    isGuest: profile.isGuest,
+    displayName: profile.displayName,
+  });
 
   return (
     <CheckInShell
@@ -20,6 +25,7 @@ export default function CheckInMoodScreen() {
       supporting="Select everything that fits. More than one is welcome. Scroll to see every option."
       footer={
         <FormNav
+          hideBack={!askName}
           onBack={() => router.back()}
           onNext={() => router.push('/check-in/energy')}
           nextDisabled={draft.moods.length === 0}

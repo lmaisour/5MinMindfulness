@@ -11,7 +11,8 @@ import { colors, radii, spacing } from '@/theme/tokens';
 
 export default function CheckInReviewScreen() {
   const router = useRouter();
-  const { draft, submitCheckInAndStartGeneration, submittingCheckIn } = useAppState();
+  const { draft, resetDraft, submitCheckInAndStartGeneration, submittingCheckIn } =
+    useAppState();
   const [busy, setBusy] = useState(false);
 
   const create = async () => {
@@ -19,6 +20,7 @@ export default function CheckInReviewScreen() {
     setBusy(true);
     try {
       const { checkInId } = await submitCheckInAndStartGeneration();
+      resetDraft();
       router.replace(`/generation/${checkInId}`);
     } catch (error) {
       Alert.alert(
@@ -33,6 +35,7 @@ export default function CheckInReviewScreen() {
   return (
     <CheckInShell
       step="review"
+      closeDisabled={busy || submittingCheckIn}
       question="Your moment of calm is ready to begin."
       supporting={`We’ll prepare a ${MEDITATION_DURATION.label} meditation from what you’ve shared.`}
       footer={

@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { Alert, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 
 import { MeditationRow } from '@/components/home/MeditationRow';
@@ -10,41 +10,18 @@ import { Screen } from '@/components/ui/Screen';
 import { Text } from '@/components/ui/Text';
 import { APP_NAME } from '@/constants/brand';
 import { useAppState } from '@/context/AppStateContext';
-import { checkInStartHref, isGuestCheckIn } from '@/lib/checkInFlow';
+import { useBeginCheckIn } from '@/hooks/useBeginCheckIn';
 import { useGreeting } from '@/hooks/useGreeting';
 import { useReducedMotion } from '@/hooks/useReducedMotion';
-import { useAuth } from '@/providers/AuthProvider';
 import { colors, spacing } from '@/theme/tokens';
 
 export default function HomeScreen() {
   const router = useRouter();
-  const auth = useAuth();
-  const { profile, meditations, resetDraft } = useAppState();
+  const { profile, meditations } = useAppState();
+  const beginCheckIn = useBeginCheckIn();
   const greeting = useGreeting(profile.displayName);
   const reduceMotion = useReducedMotion();
   const recent = meditations.filter((item) => item.status === 'ready').slice(0, 3);
-
-  const beginCheckIn = async () => {
-    try {
-      const session = auth.configured ? await auth.ensureAnonymous() : auth.session;
-      const user = session?.user ?? auth.user;
-      resetDraft();
-      router.push(
-        checkInStartHref({
-          isGuest: isGuestCheckIn({
-            userId: user?.id,
-            isAnonymous: Boolean(user?.is_anonymous),
-          }),
-          displayName: auth.displayName,
-        }),
-      );
-    } catch (error) {
-      Alert.alert(
-        'Unable to start check-in',
-        error instanceof Error ? error.message : 'Please try again.',
-      );
-    }
-  };
 
   return (
     <Screen>

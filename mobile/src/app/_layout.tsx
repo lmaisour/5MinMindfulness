@@ -94,9 +94,9 @@ export default function RootLayout() {
             <Stack.Screen name="sign-in/index" options={{ presentation: 'modal' }} />
             <Stack.Screen
               name="check-in"
-              options={{ animation: 'slide_from_bottom', gestureEnabled: false }}
+              options={{ animation: 'slide_from_bottom', gestureEnabled: true }}
             />
-            <Stack.Screen name="generation/[id]" options={{ gestureEnabled: false }} />
+            <Stack.Screen name="generation/[id]" options={{ gestureEnabled: true }} />
             <Stack.Screen
               name="player/[id]"
               options={{ animation: 'fade', gestureEnabled: true }}
