@@ -4,7 +4,9 @@ import { StyleSheet, View } from 'react-native';
 import { ProgressDots } from '@/components/ui/ProgressDots';
 import { Screen } from '@/components/ui/Screen';
 import { Text } from '@/components/ui/Text';
-import { CHECKIN_STEPS, type CheckInStep } from '@/constants/checkin';
+import { type CheckInStep } from '@/constants/checkin';
+import { useAppState } from '@/context/AppStateContext';
+import { checkInStepsFor, shouldAskCheckInName } from '@/lib/checkInFlow';
 import { colors, spacing } from '@/theme/tokens';
 
 interface Props {
@@ -22,13 +24,20 @@ export function CheckInShell({
   children,
   footer,
 }: Props) {
-  const index = CHECKIN_STEPS.indexOf(step);
+  const { profile } = useAppState();
+  const steps = checkInStepsFor(
+    shouldAskCheckInName({
+      isGuest: profile.isGuest,
+      displayName: profile.displayName,
+    }),
+  );
+  const index = Math.max(steps.indexOf(step), 0);
 
   return (
     <Screen scroll contentStyle={styles.content}>
-      <ProgressDots total={CHECKIN_STEPS.length} current={index} />
+      <ProgressDots total={steps.length} current={index} />
       <Text variant="caption" color={colors.forestSoft} style={styles.stepLabel}>
-        Step {index + 1} of {CHECKIN_STEPS.length}
+        Step {index + 1} of {steps.length}
       </Text>
       <Text variant="title" color={colors.forest} style={styles.question}>
         {question}

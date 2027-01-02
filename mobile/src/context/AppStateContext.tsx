@@ -9,6 +9,7 @@ import React, {
 } from 'react';
 
 import { MEDITATION_DURATION } from '@/constants/meditation';
+import { draftNameForAccount, isGuestCheckIn } from '@/lib/checkInFlow';
 import { isSupabaseConfigured } from '@/lib/env';
 import { useAuth } from '@/providers/AuthProvider';
 import { createCheckIn } from '@/services/checkins';
@@ -87,6 +88,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   const [loadingInsights, setLoadingInsights] = useState(false);
   const [submittingCheckIn, setSubmittingCheckIn] = useState(false);
   const submitLock = useRef(false);
+  const lastUserId = useRef<string | undefined>(auth.user?.id);
 
   const refreshLibrary = useCallback(async () => {
     if (!isSupabaseConfigured() || !auth.user) {
@@ -116,10 +118,27 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   }, [auth.user]);
 
   useEffect(() => {
-    if (auth.displayName) {
-      setDraft((prev) => ({ ...prev, name: auth.displayName }));
-    }
-  }, [auth.displayName]);
+    const userId = auth.user?.id;
+    const switchedAccount = lastUserId.current !== userId;
+    lastUserId.current = userId;
+    const isGuest = isGuestCheckIn({
+      userId,
+      isAnonymous: auth.isAnonymous,
+    });
+
+    setDraft((prev) => {
+      const name = draftNameForAccount({
+        switchedAccount,
+        isGuest,
+        displayName: auth.displayName,
+        previousDraftName: prev.name,
+      });
+      if (switchedAccount) {
+        return { ...defaultDraft, name };
+      }
+      return { ...prev, name };
+    });
+  }, [auth.displayName, auth.isAnonymous, auth.user?.id]);
 
   useEffect(() => {
     void refreshLibrary();
@@ -156,7 +175,14 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       resetDraft: () =>
         setDraft({
           ...defaultDraft,
-          name: auth.displayName,
+          name: draftNameForAccount({
+            switchedAccount: true,
+            isGuest: isGuestCheckIn({
+              userId: auth.user?.id,
+              isAnonymous: auth.isAnonymous,
+            }),
+            displayName: auth.displayName,
+          }),
         }),
       toggleMood: (mood) =>
         setDraft((prev) => ({

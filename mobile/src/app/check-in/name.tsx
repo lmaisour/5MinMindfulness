@@ -1,31 +1,47 @@
-import { useRouter } from 'expo-router';
+import { Redirect, useRouter } from 'expo-router';
 import { StyleSheet, TextInput, View } from 'react-native';
 
 import { CheckInShell } from '@/components/check-in/CheckInShell';
 import { FormNav } from '@/components/ui/FormNav';
 import { Text } from '@/components/ui/Text';
 import { useAppState } from '@/context/AppStateContext';
+import { shouldAskCheckInName } from '@/lib/checkInFlow';
 import { colors, radii, spacing } from '@/theme/tokens';
 
 export default function CheckInNameScreen() {
   const router = useRouter();
-  const { draft, updateDraft, profile } = useAppState();
-  const returning = Boolean(profile.displayName);
+  const { draft, updateDraft, profile, setDisplayName } = useAppState();
+  const askName = shouldAskCheckInName({
+    isGuest: profile.isGuest,
+    displayName: profile.displayName,
+  });
+
+  if (!askName) {
+    return <Redirect href="/check-in/mood" />;
+  }
+
+  const continueToMood = () => {
+    const name = draft.name?.trim();
+    if (!profile.isGuest && name) {
+      setDisplayName(name);
+    }
+    router.push('/check-in/mood');
+  };
 
   return (
     <CheckInShell
       step="name"
       question="What should we call you?"
       supporting={
-        returning
-          ? 'We’ve kept the name you shared before. Change it anytime.'
-          : 'Optional for guests — skip if you’d rather stay anonymous.'
+        profile.isGuest
+          ? 'Optional for guests — skip if you’d rather stay anonymous.'
+          : 'We’ll save this name and use it on later check-ins. You can change it in Profile.'
       }
       footer={
         <FormNav
           hideBack
           nextLabel={draft.name?.trim() ? 'Continue' : 'Skip for now'}
-          onNext={() => router.push('/check-in/mood')}
+          onNext={continueToMood}
         />
       }>
       <TextInput

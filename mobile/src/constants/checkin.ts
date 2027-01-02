@@ -1,12 +1,27 @@
 import type { Intention, Mood } from '@/types';
 
+export { CHECKIN_STEPS, type CheckInStep } from '@/lib/checkInFlow';
+
+/** Existing labels stay unchanged so saved check-ins keep matching. */
 export const MOOD_OPTIONS: Mood[] = [
+  'Calm',
   'Happy',
-  'Anxious',
-  'Sad',
+  'Grateful',
   'Hopeful',
-  'Tired',
   'Excited',
+  'Neutral',
+  'Tired',
+  'Overwhelmed',
+  'Anxious',
+  'Stressed',
+  'Sad',
+  'Lonely',
+  'Frustrated',
+  'Angry',
+  'Ashamed',
+  'Numb',
+  'Confused',
+  'Restless',
 ];
 
 export const INTENTION_OPTIONS: Intention[] = [
@@ -26,17 +41,6 @@ export const INTENTION_COPY: Record<Intention, string> = {
   Sleep: 'Ease stimulation and give yourself permission to rest.',
   Mindfulness: 'Rest attention in the present, moment by moment.',
 };
-
-export const CHECKIN_STEPS = [
-  'name',
-  'mood',
-  'energy',
-  'intention',
-  'notes',
-  'review',
-] as const;
-
-export type CheckInStep = (typeof CHECKIN_STEPS)[number];
 
 export const GENERATION_MESSAGES: Record<string, string> = {
   pending: 'Gathering your check-in…',

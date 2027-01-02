@@ -17,7 +17,7 @@ export default function CheckInMoodScreen() {
     <CheckInShell
       step="mood"
       question="How are you feeling today?"
-      supporting="Select everything that fits. More than one is welcome."
+      supporting="Select everything that fits. More than one is welcome. Scroll to see every option."
       footer={
         <FormNav
           onBack={() => router.back()}

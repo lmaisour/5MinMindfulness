@@ -10,6 +10,7 @@ import { Screen } from '@/components/ui/Screen';
 import { Text } from '@/components/ui/Text';
 import { APP_NAME } from '@/constants/brand';
 import { useAppState } from '@/context/AppStateContext';
+import { checkInStartHref, isGuestCheckIn } from '@/lib/checkInFlow';
 import { useGreeting } from '@/hooks/useGreeting';
 import { useReducedMotion } from '@/hooks/useReducedMotion';
 import { useAuth } from '@/providers/AuthProvider';
@@ -25,11 +26,18 @@ export default function HomeScreen() {
 
   const beginCheckIn = async () => {
     try {
-      if (auth.configured) {
-        await auth.ensureAnonymous();
-      }
+      const session = auth.configured ? await auth.ensureAnonymous() : auth.session;
+      const user = session?.user ?? auth.user;
       resetDraft();
-      router.push('/check-in/name');
+      router.push(
+        checkInStartHref({
+          isGuest: isGuestCheckIn({
+            userId: user?.id,
+            isAnonymous: Boolean(user?.is_anonymous),
+          }),
+          displayName: auth.displayName,
+        }),
+      );
     } catch (error) {
       Alert.alert(
         'Unable to start check-in',

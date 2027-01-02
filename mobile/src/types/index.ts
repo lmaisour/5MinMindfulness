@@ -1,12 +1,24 @@
 import type { MeditationDurationLabel } from '@/constants/meditation';
 
 export type Mood =
+  | 'Calm'
   | 'Happy'
-  | 'Anxious'
-  | 'Sad'
+  | 'Grateful'
   | 'Hopeful'
+  | 'Excited'
+  | 'Neutral'
   | 'Tired'
-  | 'Excited';
+  | 'Overwhelmed'
+  | 'Anxious'
+  | 'Stressed'
+  | 'Sad'
+  | 'Lonely'
+  | 'Frustrated'
+  | 'Angry'
+  | 'Ashamed'
+  | 'Numb'
+  | 'Confused'
+  | 'Restless';
 
 export type Intention =
   | 'Relaxation'
