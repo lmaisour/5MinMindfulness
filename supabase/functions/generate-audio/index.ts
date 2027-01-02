@@ -243,7 +243,7 @@ Deno.serve(async (req) => {
       if (next) {
         return await narrateSegment(supabase, apiKey, settings, user.id, meditation.id, plan, workingManifest, next);
       }
-      return await assemble(supabase, user.id, meditation.id, plan, workingManifest);
+      return await assemble(supabase, user.id, meditation.id, plan, workingManifest, settings.outputFormat);
     } catch (error) {
       const code = classifyError(error);
       await supabase
@@ -380,6 +380,7 @@ async function assemble(
   meditationId: string,
   plan: PlanSegment[],
   manifest: AudioManifest,
+  outputFormat: string,
 ) {
   await supabase
     .from('meditations')
@@ -394,10 +395,17 @@ async function assemble(
     if (!saved) throw new Error('audio_format');
     const downloaded = await supabase.storage.from(AUDIO_BUCKET).download(saved.storagePath);
     if (!downloaded.data) throw new Error('storage_failed');
-    wavs.push(new Uint8Array(await downloaded.data.arrayBuffer()));
+    const bytes = new Uint8Array(await downloaded.data.arrayBuffer());
+    const parsed = parseWav(bytes);
+    const expectedRate = expectedSampleRate(outputFormat);
+    if (expectedRate != null && parsed.sampleRate !== expectedRate) throw new Error('audio_format');
+    wavs.push(bytes);
   }
 
   const assembled = assembleNarration(wavs, plan);
+  const assembledRate = parseWav(assembled.wav).sampleRate;
+  const expectedRate = expectedSampleRate(outputFormat);
+  if (expectedRate != null && assembledRate !== expectedRate) throw new Error('audio_format');
   const measured = Math.round(assembled.durationSeconds);
   if (!measuredDurationAccepted(assembled.durationSeconds)) {
     await supabase
@@ -678,6 +686,13 @@ function durationFailure(meditationId: string, seconds: number | null) {
 
 function speechCount(plan: PlanSegment[]) {
   return plan.filter((segment) => segment.kind === 'speech').length;
+}
+
+function expectedSampleRate(outputFormat: string): number | null {
+  const match = /^wav_(\d+)$/.exec(outputFormat);
+  if (!match) return null;
+  const rate = Number(match[1]);
+  return Number.isFinite(rate) ? rate : null;
 }
 
 function lockUntil() {

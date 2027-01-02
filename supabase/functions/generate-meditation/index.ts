@@ -17,9 +17,12 @@ import {
   exceedsAttemptLimit,
   exceedsGenerationLimit,
   focusConflicts,
+  rewriteWordsPerSecond,
+  scriptWordCount,
   suggestsSafetyCrisis,
   toStoredScript,
   validateModelScript,
+  type ModelScript,
   type StoredScript,
 } from '../_shared/meditationScript.ts';
 
@@ -91,7 +94,7 @@ Deno.serve(async (req) => {
     const existingResult = await supabase
       .from('meditations')
       .select(
-        'id, status, script_json, title, created_at, updated_at, generation_attempts, audio_attempts, error_code',
+        'id, status, script_json, title, created_at, updated_at, generation_attempts, audio_attempts, error_code, actual_duration_seconds',
       )
       .eq('checkin_id', checkinId)
       .eq('user_id', user.id)
@@ -108,6 +111,12 @@ Deno.serve(async (req) => {
     }
     if (decision === 'leave_existing' && existingResult.data) {
       return json(savedMeditationResponse(existingResult.data), 200);
+    }
+    const rewrite = decision === 'rewrite_duration' && existingResult.data
+      ? rewriteContext(existingResult.data)
+      : null;
+    if (decision === 'rewrite_duration' && !rewrite) {
+      return json(savedMeditationResponse(existingResult.data!), 200);
     }
     if (existingResult.data && exceedsAttemptLimit(existingResult.data.generation_attempts ?? 0)) {
       return json({ error: 'This check-in has been generated too many times.' }, 429);
@@ -152,7 +161,7 @@ Deno.serve(async (req) => {
       ? await loadRecent(supabase, user.id, checkinId)
       : [];
     if (recent === null) {
-      await markFailed(supabase, claimed.id, 'context_failed');
+      await markFailed(supabase, claimed.id, 'context_failed', rewrite);
       return json({ error: 'Could not read recent check-ins.' }, 500);
     }
 
@@ -168,12 +177,12 @@ Deno.serve(async (req) => {
         notes: checkin.notes,
         recent,
         personalizationEnabled,
-      }, corrections);
+      }, corrections, rewrite ?? undefined);
       if (!draft.ok) {
         lastFailure = draft;
         continue;
       }
-      const validated = validateModelScript(draft.value);
+      const validated = validateModelScript(draft.value, rewrite?.wordsPerSecond);
       const conflict = validated.ok ? focusConflicts(checkin.focus, validated.script) : null;
       if (!validated.ok || conflict) {
         corrections = validated.ok ? [conflict!] : validated.errors;
@@ -181,14 +190,19 @@ Deno.serve(async (req) => {
         lastFailure = null;
         continue;
       }
-      stored = toStoredScript(validated.script, checkin.focus);
+      stored = toStoredScript(validated.script, checkin.focus, rewrite?.wordsPerSecond);
       break;
     }
 
     if (!stored) {
       if (lastFailure) {
         const timedOut = lastFailure.timeout === true;
-        await markFailed(supabase, claimed.id, timedOut ? 'openai_timeout' : 'openai_failed');
+        await markFailed(
+        supabase,
+        claimed.id,
+        timedOut ? 'openai_timeout' : 'openai_failed',
+        rewrite,
+      );
         if (!timedOut) console.error('generate-meditation openai', lastFailure.statusCode ?? 'unknown');
         return json(
           {
@@ -199,7 +213,7 @@ Deno.serve(async (req) => {
           timedOut ? 504 : 502,
         );
       }
-      await markFailed(supabase, claimed.id, 'invalid_script');
+      await markFailed(supabase, claimed.id, 'invalid_script', rewrite);
       console.error(
         'generate-meditation invalid_script',
         JSON.stringify(validationAttempts.map(validationCodes)),
@@ -229,7 +243,7 @@ Deno.serve(async (req) => {
       .select('id, title')
       .single();
     if (saved.error) {
-      await markFailed(supabase, claimed.id, 'save_failed');
+      await markFailed(supabase, claimed.id, 'save_failed', rewrite);
       return json({ error: 'Could not save the meditation.' }, 500);
     }
 
@@ -261,6 +275,7 @@ type MeditationRow = {
   generation_attempts: number | null;
   audio_attempts: number | null;
   error_code?: string | null;
+  actual_duration_seconds?: number | null;
 };
 
 function savedMeditationResponse(row: MeditationRow) {
@@ -286,6 +301,29 @@ function toExisting(row: MeditationRow | null) {
     updatedAt: row.updated_at,
     hasScript: row.script_json != null,
     audioAttempted: (row.audio_attempts ?? 0) > 0,
+    errorCode: row.error_code ?? null,
+    actualDurationSeconds: row.actual_duration_seconds ?? null,
+  };
+}
+
+function rewriteContext(row: MeditationRow): {
+  wordsPerSecond: number;
+  measuredDurationSeconds: number;
+  previousWordCount: number;
+  previousScript: unknown;
+  previousTitle: string | null;
+} | null {
+  const script = row.script_json as ModelScript | null;
+  const measured = row.actual_duration_seconds;
+  if (!script || !Array.isArray(script.sections) || measured == null || !Number.isFinite(measured)) {
+    return null;
+  }
+  return {
+    wordsPerSecond: rewriteWordsPerSecond(script, measured),
+    measuredDurationSeconds: measured,
+    previousWordCount: scriptWordCount(script),
+    previousScript: row.script_json,
+    previousTitle: row.title,
   };
 }
 
@@ -312,7 +350,7 @@ async function claimMeditation(
     if (inserted.error.code !== '23505') return { error: 'Could not start generation.', status: 500 };
     const raced = await supabase
       .from('meditations')
-      .select('id, status, script_json, title, created_at, updated_at, generation_attempts, audio_attempts, error_code')
+      .select('id, status, script_json, title, created_at, updated_at, generation_attempts, audio_attempts, error_code, actual_duration_seconds')
       .eq('checkin_id', checkinId)
       .eq('user_id', userId)
       .maybeSingle();
@@ -322,7 +360,7 @@ async function claimMeditation(
 
   const current = await supabase
     .from('meditations')
-    .select('id, status, script_json, title, created_at, updated_at, generation_attempts, audio_attempts, error_code')
+    .select('id, status, script_json, title, created_at, updated_at, generation_attempts, audio_attempts, error_code, actual_duration_seconds')
     .eq('id', existingId)
     .eq('user_id', userId)
     .maybeSingle();
@@ -345,13 +383,18 @@ async function resumeOrRespond(
   if (decision === 'leave_existing') {
     return { response: json(savedMeditationResponse(row), 200) };
   }
+  if (decision === 'rewrite_duration' && !rewriteContext(row)) {
+    return { response: json(savedMeditationResponse(row), 200) };
+  }
 
-  const claimedId = await takeOver(supabase, row.id, generationAttempts);
+  const claimedId = decision === 'rewrite_duration'
+    ? await takeOverRewrite(supabase, row.id, generationAttempts)
+    : await takeOver(supabase, row.id, generationAttempts);
   if (claimedId) return { id: claimedId };
 
   const again = await supabase
     .from('meditations')
-    .select('id, status, script_json, title, created_at, updated_at, generation_attempts, audio_attempts, error_code')
+    .select('id, status, script_json, title, created_at, updated_at, generation_attempts, audio_attempts, error_code, actual_duration_seconds')
     .eq('id', row.id)
     .maybeSingle();
   if (!again.data) return { error: 'Could not start generation.', status: 500 };
@@ -360,15 +403,15 @@ async function resumeOrRespond(
   if (nextDecision === 'return_script') {
     return { response: json(scriptResponse(next.id, next.title, next.script_json), 200) };
   }
-  if (nextDecision === 'in_progress' || nextDecision === 'leave_existing') {
+  if (nextDecision === 'in_progress' || nextDecision === 'leave_existing' || nextDecision === 'rewrite_duration') {
     return {
       response: json(
         {
           meditationId: next.id,
           status: nextDecision === 'in_progress' ? 'generating_script' : next.status,
-          errorCode: nextDecision === 'leave_existing' ? next.error_code ?? null : undefined,
+          errorCode: nextDecision === 'leave_existing' || nextDecision === 'rewrite_duration' ? next.error_code ?? null : undefined,
           message:
-            nextDecision === 'leave_existing'
+            nextDecision === 'leave_existing' || nextDecision === 'rewrite_duration'
               ? savedMeditationResponse(next).message
               : undefined,
         },
@@ -424,6 +467,25 @@ async function takeOver(
   return stale.data?.id ?? null;
 }
 
+async function takeOverRewrite(
+  supabase: ReturnType<typeof createClient>,
+  meditationId: string,
+  generationAttempts: number,
+): Promise<string | null> {
+  const claimed = await supabase
+    .from('meditations')
+    .update({
+      status: 'generating_script',
+      generation_attempts: generationAttempts,
+    })
+    .eq('id', meditationId)
+    .eq('status', 'failed')
+    .eq('error_code', 'duration_out_of_range')
+    .select('id')
+    .maybeSingle();
+  return claimed.data?.id ?? null;
+}
+
 async function loadRecent(
   supabase: ReturnType<typeof createClient>,
   userId: string,
@@ -449,6 +511,11 @@ async function requestScript(
   apiKey: string,
   context: Parameters<typeof buildGenerationMessages>[0],
   correction?: string[],
+  rewrite?: {
+    wordsPerSecond: number;
+    measuredDurationSeconds: number;
+    previousWordCount: number;
+  },
 ): Promise<
   | { ok: true; value: unknown }
   | { ok: false; timeout?: boolean; statusCode?: number }
@@ -466,7 +533,7 @@ async function requestScript(
       body: JSON.stringify({
         model: MODEL,
         temperature: 0.4,
-        messages: buildGenerationMessages(context, correction),
+        messages: buildGenerationMessages(context, correction, rewrite),
         response_format: {
           type: 'json_schema',
           json_schema: {
@@ -494,7 +561,25 @@ async function markFailed(
   supabase: ReturnType<typeof createClient>,
   meditationId: string,
   errorCode: string,
+  rewrite?: {
+    previousScript: unknown;
+    previousTitle: string | null;
+    measuredDurationSeconds: number;
+  } | null,
 ) {
+  if (rewrite) {
+    await supabase
+      .from('meditations')
+      .update({
+        status: 'failed',
+        error_code: 'duration_out_of_range',
+        script_json: rewrite.previousScript,
+        title: rewrite.previousTitle,
+        actual_duration_seconds: Math.round(rewrite.measuredDurationSeconds),
+      })
+      .eq('id', meditationId);
+    return;
+  }
   await supabase
     .from('meditations')
     .update({ status: 'failed', error_code: errorCode, script_json: null })

@@ -51,7 +51,7 @@ If input suggests an immediate safety crisis, route to an appropriate supportive
 
 `generate-meditation` writes a provider-neutral script into `meditations.script_json` and sets status to `script_ready`. Status `ready` is reserved for a later phase that has measured audio. `actual_duration_seconds` stays empty until then.
 
-Speech timing uses a 2.15 words-per-second estimate. That is not a measured audio duration. Acceptable estimated length remains 285–315 seconds, with a 300-second target. Speech blocks always store `seconds: 0`. If a valid draft is only a little short or long, pause lengths are adjusted between 2 and 12 seconds, with at most 75 seconds of silence in total.
+Speech timing uses a 1.94 words-per-second estimate: 2.15 words per second at speed 1.0, scaled by the default narration speed of 0.9. That is not a measured audio duration. Acceptable estimated length remains 285–315 seconds, with a 300-second target. Speech blocks always store `seconds: 0`. If a valid draft is only a little short or long, pause lengths are adjusted between 2 and 12 seconds, with at most 75 seconds of silence in total. If measured audio later misses that window, `generate-meditation` writes a new script from the measured length and the saved word count. It does not pad, truncate, or raise the window.
 
 Sections, in order:
 
@@ -101,7 +101,7 @@ Speech stays in section order. Pauses of 3 seconds or less, and at most two of t
 
 A user’s `preferred_voice`, when it is a voice id, replaces the default voice.
 
-Each invocation narrates one missing speech segment or, when every segment is stored, assembles the file. The phone calls again until the status is `ready` or `failed`. A lock column stops a second request from starting another ElevenLabs call. Completed segments are kept, so a retry does not pay for audio that already exists. A measured duration outside 285–315 seconds sets `failed` / `duration_out_of_range` and does not upload the final file or set `ready`. The same settings do not record that script again.
+Each invocation narrates one missing speech segment or, when every segment is stored, assembles the file. The phone calls again until the status is `ready` or `failed`. A lock column stops a second request from starting another ElevenLabs call. Completed segments are kept, so a retry does not pay for audio that already exists. A measured duration outside 285–315 seconds sets `failed` / `duration_out_of_range` and does not upload the final file or set `ready`. The same script is not recorded again. Try again asks `generate-meditation` first; an out-of-range failure then rewrites a shorter or longer script from the measured length, and narration starts on that new script.
 
 Limits apply to meditations that actually receive new speech audio: 3 recordings per meditation, 4 meditations per hour, and 10 per day. A failure that stores no audio, including an ElevenLabs credit, authentication, rate-limit, or network rejection, does not use those limits and can be tried again. Calling again within 20 seconds returns that same error and does not contact ElevenLabs. An active lock returns “Narration is already in progress.” The hourly limit says to try again in an hour, and the daily limit says to try again tomorrow. Resuming an interrupted attempt reuses stored segments, so it does not start a second provider request or count as a new recording. Costs and failures are written to `audio_generation_events` with character counts and an error category only. Journal notes and script text are not stored there.
 

@@ -20,6 +20,10 @@ const {
   WORDS_PER_SECOND,
   estimateScriptSeconds,
   sectionBudgets,
+  measuredWordsPerSecond,
+  rewriteWordsPerSecond,
+  scriptWordCount,
+  scriptPauseSeconds,
 } = script;
 
 function assert(condition, message) {
@@ -28,6 +32,8 @@ function assert(condition, message) {
 
 assert(TARGET_DURATION_SECONDS === 300, 'sections sum to 300');
 assert(SECTION_SPECS.map((item) => item.targetSeconds).join() === '30,60,60,105,45', 'section targets');
+assert(WORDS_PER_SECOND === 1.94, 'word rate includes the default 0.9 narration speed');
+assert(sectionBudgets()[0].words === 47, 'arrival budget follows the calibrated rate');
 
 function speech(text) {
   return { type: 'speech', text, seconds: 0 };
@@ -131,15 +137,15 @@ assert(!timed.ok && timed.errors.some((error) => error.includes('seconds to 0'))
 // under 20 seconds of pause, and an estimate around 274 seconds.
 const nearMiss = validScript();
 nearMiss.sections[3].blocks = [
-  speech(words(40, 'practice')),
+  speech(words(36, 'practice')),
   pause(2),
-  speech(words(40, 'notice')),
+  speech(words(36, 'notice')),
   pause(2),
-  speech(words(40, 'soften')),
+  speech(words(36, 'soften')),
   pause(2),
-  speech(words(40, 'stay')),
+  speech(words(36, 'stay')),
   pause(2),
-  speech(words(45, 'gentle')),
+  speech(words(41, 'gentle')),
 ];
 nearMiss.sections.forEach((section, index) => {
   if (index === 3) return;
@@ -163,14 +169,14 @@ assert(repairedPause >= 20 && repairedPause <= 75, `fitted pause ${repairedPause
 const saturated = {
   title: 'A steadier morning',
   sections: [
-    { id: 'arrival', blocks: [speech(words(50, 'arrive')), pause(12)] },
-    { id: 'breathing', blocks: [speech(words(83, 'breathe')), pause(12)] },
-    { id: 'emotional_awareness', blocks: [speech(words(81, 'notice')), pause(12)] },
+    { id: 'arrival', blocks: [speech(words(45, 'arrive')), pause(12)] },
+    { id: 'breathing', blocks: [speech(words(75, 'breathe')), pause(12)] },
+    { id: 'emotional_awareness', blocks: [speech(words(73, 'notice')), pause(12)] },
     {
       id: 'personalized_practice',
-      blocks: [speech(words(80, 'practice')), pause(12), speech(words(85, 'step'))],
+      blocks: [speech(words(72, 'practice')), pause(12), speech(words(77, 'step'))],
     },
-    { id: 'closing', blocks: [speech(words(75, 'close')), pause(12)] },
+    { id: 'closing', blocks: [speech(words(68, 'close')), pause(12)] },
   ],
 };
 const saturatedRaw = estimateScriptSeconds(saturated);
@@ -292,6 +298,34 @@ assert(
   'a failed narration keeps the saved script',
 );
 assert(
+  claimDecision(
+    {
+      status: 'failed',
+      createdAt: new Date().toISOString(),
+      hasScript: true,
+      audioAttempted: true,
+      errorCode: 'duration_out_of_range',
+      actualDurationSeconds: 475,
+    },
+    Date.now(),
+  ) === 'rewrite_duration',
+  'an out-of-range narration rewrites the script from the measured length',
+);
+assert(
+  claimDecision(
+    {
+      status: 'failed',
+      createdAt: new Date().toISOString(),
+      hasScript: true,
+      audioAttempted: true,
+      errorCode: 'elevenlabs_timeout',
+      actualDurationSeconds: 475,
+    },
+    Date.now(),
+  ) === 'leave_existing',
+  'a timeout still reuses the saved script',
+);
+assert(
   claimDecision({ status: 'ready', createdAt: new Date().toISOString(), hasScript: true }, Date.now()) === 'leave_existing',
   'ready audio is not regenerated',
 );
@@ -305,5 +339,25 @@ assert(exceedsGenerationLimit({ hour: 0, day: 8 }) === true, 'daily limit');
 assert(exceedsGenerationLimit({ hour: 2, day: 7 }) === false, 'under the limit');
 assert(exceedsAttemptLimit(4) === true, 'check-in attempt cap');
 assert(exceedsAttemptLimit(3) === false, 'attempts under the cap');
+
+const measuredScript = accepted.script;
+const measuredRate = measuredWordsPerSecond(measuredScript, 475);
+assert(measuredRate != null && measuredRate < WORDS_PER_SECOND, 'a 475s file implies a slower speaking rate');
+assert(rewriteWordsPerSecond(measuredScript, 475) === measuredRate, 'rewrite uses the measured rate');
+assert(scriptWordCount(measuredScript) > 0 && scriptPauseSeconds(measuredScript) > 0, 'script totals are counted');
+const rewritePrompt = buildGenerationMessages(
+  {
+    moods: ['Tired'],
+    energyLevel: 3,
+    focus: 'Sleep',
+    notes: '',
+    personalizationEnabled: false,
+  },
+  undefined,
+  { wordsPerSecond: measuredRate, measuredDurationSeconds: 475, previousWordCount: scriptWordCount(measuredScript) },
+);
+assert(rewritePrompt[1].content.includes('475 seconds'), 'rewrite prompt names the measured length');
+assert(rewritePrompt[0].content.includes(String(measuredRate)), 'rewrite prompt uses the measured rate');
+assert(rewritePrompt[1].content.includes('Do not pad with silence'), 'rewrite keeps natural pace');
 
 console.log('meditation script checks: ok');
